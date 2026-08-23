@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -21,10 +22,25 @@ class MapScreen extends StatefulWidget {
 class _MapScreenState extends State<MapScreen> {
   final MapController _mapController = MapController();
   List<Marker> _workMarkers = [];
+  bool _showZoomHint = false; // true sur desktop web uniquement
 
   @override
   void initState() {
     super.initState();
+    // Afficher l'aide au zoom sur desktop web (pas sur mobile)
+    if (kIsWeb) {
+      // On détecte si c'est desktop via la taille d'écran au build
+      // On active le hint et on le masque après 5 secondes
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final screenWidth = MediaQuery.of(context).size.width;
+        if (screenWidth > 600) {
+          setState(() => _showZoomHint = true);
+          Future.delayed(const Duration(seconds: 5), () {
+            if (mounted) setState(() => _showZoomHint = false);
+          });
+        }
+      });
+    }
     // Charger la position et les travaux
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<LocationProvider>().determinePosition();
@@ -175,28 +191,43 @@ class _MapScreenState extends State<MapScreen> {
               top: 100,
                right: 16,
                left: 16,
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                 decoration: BoxDecoration(
-                  color: Colors.red[50],
-                  borderRadius: BorderRadius.circular(12),
-                   border: Border.all(color: Colors.red[200]!),
-                 ),
-                 child: Row(
-                   children: [
-                     const Icon(Icons.warning_amber, color: Colors.red),
-                     const SizedBox(width: 8),
-                     Expanded(child: Text(locationProvider.error!, style: TextStyle(color: Colors.red[800], fontSize: 12))),
-                     IconButton(
-                       icon: const Icon(Icons.refresh, color: Colors.red),
-                       padding: EdgeInsets.zero,
-                       constraints: const BoxConstraints(),
-                       onPressed: () => context.read<LocationProvider>().determinePosition(),
-                     )
-                   ],
-                 ),
+              child: _LocationErrorBanner(
+                error: locationProvider.error!,
+                errorType: locationProvider.errorType,
+                onRetry: () => context.read<LocationProvider>().determinePosition(),
               ),
-             )
+             ),
+
+          // Tooltip d'aide au zoom (desktop uniquement, disparaît après 5s)
+          if (_showZoomHint)
+            Positioned(
+              bottom: 20,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: GestureDetector(
+                  onTap: () => setState(() => _showZoomHint = false),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.mouse, color: Colors.white, size: 18),
+                        const SizedBox(width: 8),
+                        Text(
+                          "Molette ou pavé tactile pour zoomer · Cliquez pour fermer",
+                          style: GoogleFonts.inter(color: Colors.white, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
       floatingActionButton: locationProvider.currentPosition != null
@@ -312,6 +343,162 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Bandeau d'erreur de localisation contextuel
+class _LocationErrorBanner extends StatelessWidget {
+  final String error;
+  final LocationErrorType errorType;
+  final VoidCallback onRetry;
+
+  const _LocationErrorBanner({
+    required this.error,
+    required this.errorType,
+    required this.onRetry,
+  });
+
+  /// Affiche un guide étape par étape pour activer la localisation sur iOS Safari
+  void _showIosGuide(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.location_on, color: Colors.orange),
+            const SizedBox(width: 8),
+            Text(
+              "Activer la localisation",
+              style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "Suivez ces étapes sur votre iPhone :",
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            _GuideStep(number: "1", text: "Ouvrez les Réglages de votre iPhone"),
+            _GuideStep(number: "2", text: "Appuyez sur \"Safari\""),
+            _GuideStep(number: "3", text: "Appuyez sur \"Localisation\""),
+            _GuideStep(number: "4", text: "Sélectionnez \"Demander\" ou \"Autoriser\""),
+            const SizedBox(height: 12),
+            Text(
+              "Puis revenez sur cette page et appuyez sur Réessayer.",
+              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text("Fermer", style: GoogleFonts.inter(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              onRetry();
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+            child: Text(
+              "Réessayer",
+              style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isBlocked = errorType == LocationErrorType.permissionDeniedForever;
+    final Color bgColor = Colors.orange[50]!;
+    final Color borderColor = Colors.orange[200]!;
+    final Color textColor = Colors.orange[900]!;
+    final Color iconColor = Colors.orange[700]!;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 6)],
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.location_off, color: iconColor, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              error,
+              style: GoogleFonts.inter(color: textColor, fontSize: 12, height: 1.4),
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Si bloqué par Safari : ouvrir le guide. Sinon : réessayer directement.
+          TextButton.icon(
+            onPressed: isBlocked
+                ? () => _showIosGuide(context)
+                : onRetry,
+            icon: Icon(isBlocked ? Icons.help_outline : Icons.refresh, size: 16),
+            label: Text(isBlocked ? "Comment faire ?" : "Réessayer"),
+            style: TextButton.styleFrom(
+              foregroundColor: iconColor,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Widget d'une étape numérotée dans le guide
+class _GuideStep extends StatelessWidget {
+  final String number;
+  final String text;
+
+  const _GuideStep({required this.number, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: const BoxDecoration(
+              color: Colors.orange,
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Text(
+                number,
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: GoogleFonts.inter(fontSize: 13),
+            ),
+          ),
+        ],
       ),
     );
   }
