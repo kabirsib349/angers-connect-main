@@ -22,9 +22,11 @@ class AppConstants {
   static const String errorGeneral = "Une erreur est survenue.";
   
   // Location Errors
-  static const String locationServiceDisabled = "Le service de localisation est désactivé.";
-  static const String locationPermissionDenied = "Permission de localisation refusée.";
-  static const String locationPermissionDeniedForever = "Permission refusée définitivement. Veuillez l'activer dans les paramètres.";
+  static const String locationServiceDisabled = "Le service de localisation est désactivé sur votre appareil.";
+  static const String locationPermissionDenied = "Accès à la localisation refusé.";
+  static const String locationPermissionDeniedForever = "Accès à la localisation bloqué. Veuillez l'activer dans les paramètres de votre appareil.";
+  static const String locationPermissionDeniedWeb = "Accès à la localisation refusé par le navigateur. Consultez les instructions ci-dessous pour l'activer.";
+  static const String locationBrowserDenied = "Votre navigateur a bloqué la localisation. Consultez les instructions ci-dessous pour l'activer.";
   static const String locationErrorPrefix = "Erreur lors de la localisation: ";
   
   // Textes UI
