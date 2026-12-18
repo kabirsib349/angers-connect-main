@@ -1,5 +1,9 @@
 # Angers Connect
 
+![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-0175C2?style=flat-square&logo=dart&logoColor=white)
+![Open Data](https://img.shields.io/badge/Open_Data-Angers_Loire_Métropole-0f766e?style=flat-square)
+
 **Angers Connect** est une application mobile moderne développée avec **Flutter** permettant de consulter en temps réel les travaux de voirie dans la ville d'Angers. Elle se distingue par son design soigné, ses animations fluides et sa gestion robuste des données.
 
 ---
@@ -65,31 +69,6 @@ Pour fonctionner pleinement, l'application nécessite les permissions suivantes 
 
 ---
 
-## Déploiement Web (Production)
-
-L'application est disponible en ligne via un navigateur :
-
-🌐 **[https://angers-connect.duckdns.org](https://angers-connect.duckdns.org)**
-
-### Stack de déploiement
-
-- **Hébergement** : VPS Ubuntu (OVH)
-- **Serveur web** : Nginx
-- **SSL** : Let's Encrypt via Certbot + plugin DNS DuckDNS
-- **Build** : Flutter Web (`flutter build web --release`)
-
-### Proxy CORS
-
-Flutter Web effectue les requêtes HTTP depuis le navigateur. Pour contourner les restrictions CORS de l'API `data.angers.fr`, un proxy Nginx est configuré sur le VPS :
-
-```
-Navigateur → /api/* → Nginx → data.angers.fr
-```
-
-L'URL de base de l'API (`/api/explore/v2.1`) est relative, ce qui permet au proxy de fonctionner quel que soit le domaine.
-
----
-
 ## Installation et Exécution
 
 ### Prérequis
@@ -99,8 +78,8 @@ L'URL de base de l'API (`/api/explore/v2.1`) est relative, ce qui permet au prox
 ### Commandes
 1. **Cloner le projet**
    ```bash
-   git clone <votre-repo-git>
-   cd angers_connect
+   git clone https://github.com/kabirsib349/angers-connect-main.git
+   cd angers-connect-main
    ```
 
 2. **Installer les dépendances**
@@ -127,5 +106,3 @@ L'URL de base de l'API (`/api/explore/v2.1`) est relative, ce qui permet au prox
 - `shimmer`: Effets de chargement.
 
 ---
-
-
